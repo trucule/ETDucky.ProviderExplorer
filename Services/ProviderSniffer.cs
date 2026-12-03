@@ -45,6 +45,12 @@ public static class ProviderSniffer
     private const int MaxPayloadFieldValueChars = 512;
 
     /// <summary>
+    /// Shortest delay the sniff-window loop waits. Task.Delay truncates a
+    /// TimeSpan to whole milliseconds, so anything shorter returns at once.
+    /// </summary>
+    private static readonly TimeSpan MinSniffWait = TimeSpan.FromMilliseconds(1);
+
+    /// <summary>
     /// Subscribe to <paramref name="providerGuid"/> for <paramref name="duration"/>
     /// and return the per-event-id histogram. The session is torn down before
     /// this method returns.
@@ -166,6 +172,13 @@ public static class ProviderSniffer
                     if (remaining < wait) wait = remaining;
                 }
                 if (wait <= TimeSpan.Zero) break;
+
+                // Task.Delay truncates to whole milliseconds, so a wait under
+                // 1 ms completed at once and the loop spun until the deadline,
+                // reporting a snapshot on every pass (hundreds in the last
+                // millisecond of a bounded sniff with progress). Wait at
+                // least 1 ms instead.
+                if (wait < MinSniffWait) wait = MinSniffWait;
 
                 await Task.Delay(wait, ct);
 
