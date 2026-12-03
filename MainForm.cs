@@ -572,21 +572,45 @@ public sealed class MainForm : Form
         long count = Convert.ToInt64(row.Cells["Count"].Value ?? 0L, CultureInfo.InvariantCulture);
 
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine(CultureInfo.InvariantCulture, $"Provider : {_lastSniff.ProviderName}");
+        AppendSummarySection(sb, _lastSniff, eventId, task, opcode, count);
+
+        // Opcode explanation — look up against the standard table first, fall
+        // back to a "provider-defined" note for values outside 0–10.
+        AppendOpcodeSection(sb, opcode);
+
+        // Sample payloads — show up to MaxSamplesPerKey decoded events. The
+        // sampling cap is in ProviderSniffer; this code just renders whatever
+        // arrived.
+        AppendSamplesSection(sb, _lastSniff.Samples, new EventBreakdownKey(eventId, task, opcode));
+
+        _sniffDetail.Text = sb.ToString();
+        if (_sniffDetailHeader != null)
+            _sniffDetailHeader.Text = $"EVENT DETAILS  ·  ID {eventId} · {(string.IsNullOrEmpty(opcode) ? "no opcode" : opcode)}";
+    }
+
+    // Split out of RenderSelectedSniffDetail to keep it under the
+    // complexity limit: the provider, event ID, task, opcode and count
+    // lines, then the EVENT ID explanation.
+    private static void AppendSummarySection(
+        System.Text.StringBuilder sb, SniffResult sniff, int eventId, string task, string opcode, long count)
+    {
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Provider : {sniff.ProviderName}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"Event ID : {eventId}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"Task     : {(string.IsNullOrEmpty(task) ? "(none declared by the provider)" : task)}");
         sb.AppendLine(CultureInfo.InvariantCulture, $"Opcode   : {(string.IsNullOrEmpty(opcode) ? "(none declared)" : opcode)}");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"Count    : {count:N0} over {_lastSniff.Duration.TotalSeconds:0.0}s ({(count / Math.Max(_lastSniff.Duration.TotalSeconds, 0.001)):N1}/s)");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"Count    : {count:N0} over {sniff.Duration.TotalSeconds:0.0}s ({(count / Math.Max(sniff.Duration.TotalSeconds, 0.001)):N1}/s)");
         sb.AppendLine();
 
         // Event ID explanation — generic but factual, since the meaning of an
         // event ID is provider-defined.
         sb.AppendLine("EVENT ID");
-        sb.AppendLine(WordWrap(EtwReference.ExplainEventId(eventId, _lastSniff.ProviderName), 80));
+        sb.AppendLine(WordWrap(EtwReference.ExplainEventId(eventId, sniff.ProviderName), 80));
         sb.AppendLine();
+    }
 
-        // Opcode explanation — look up against the standard table first, fall
-        // back to a "provider-defined" note for values outside 0–10.
+    // Split out of RenderSelectedSniffDetail: the OPCODE section.
+    private static void AppendOpcodeSection(System.Text.StringBuilder sb, string opcode)
+    {
         sb.AppendLine("OPCODE");
         var opcodeNum = EtwReference.TryParseOpcodeValue(opcode);
         OpcodeEntry? opcodeEntry = null;
@@ -608,19 +632,23 @@ public sealed class MainForm : Form
             sb.AppendLine("Opcode value not reported by the parser.");
         }
         sb.AppendLine();
+    }
 
-        // Sample payloads — show up to MaxSamplesPerKey decoded events. The
-        // sampling cap is in ProviderSniffer; this code just renders whatever
-        // arrived.
+    // Split out of RenderSelectedSniffDetail: the SAMPLES section for one
+    // (event ID, task, opcode) key.
+    private static void AppendSamplesSection(
+        System.Text.StringBuilder sb,
+        IReadOnlyDictionary<EventBreakdownKey, IReadOnlyList<EventSample>> samples,
+        EventBreakdownKey key)
+    {
         sb.AppendLine("SAMPLES");
-        var key = new EventBreakdownKey(eventId, task, opcode);
-        if (_lastSniff.Samples.TryGetValue(key, out var samples) && samples.Count > 0)
+        if (samples.TryGetValue(key, out var keySamples) && keySamples.Count > 0)
         {
-            sb.AppendLine(CultureInfo.InvariantCulture, $"{samples.Count} decoded sample(s) of this event captured during the sniff:");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{keySamples.Count} decoded sample(s) of this event captured during the sniff:");
             sb.AppendLine();
-            for (var i = 0; i < samples.Count; i++)
+            for (var i = 0; i < keySamples.Count; i++)
             {
-                var s = samples[i];
+                var s = keySamples[i];
                 sb.AppendLine(CultureInfo.InvariantCulture, $"── Sample {i + 1} ──");
                 sb.AppendLine(CultureInfo.InvariantCulture, $"timestamp : {s.TimestampUtc:yyyy-MM-dd HH:mm:ss.fff} UTC");
                 sb.AppendLine(CultureInfo.InvariantCulture, $"process   : PID {s.ProcessId}, TID {s.ThreadId}");
@@ -653,10 +681,6 @@ public sealed class MainForm : Form
             sb.AppendLine();
             sb.AppendLine("Sampling is bounded — the sniffer keeps up to 3 decoded events per (Event ID, Opcode, Task) combination. High-volume events may have all their slots filled before this row's first event arrived in a continuous sniff; bounded sniffs fill samples in arrival order.");
         }
-
-        _sniffDetail.Text = sb.ToString();
-        if (_sniffDetailHeader != null)
-            _sniffDetailHeader.Text = $"EVENT DETAILS  ·  ID {eventId} · {(string.IsNullOrEmpty(opcode) ? "no opcode" : opcode)}";
     }
 
     /// <summary>

@@ -81,35 +81,13 @@ public static class ProviderSniffer
         TraceEventSession? session = null;
         try
         {
-            // Stale leftover from a previous crashed run? Dispose first so the
-            // bind doesn't race the kernel's accounting.
-            try { TraceEventSession.GetActiveSession(sessionName)?.Dispose(); }
-            catch { /* best effort */ }
+            DisposeStaleSession(sessionName);
 
             session = new TraceEventSession(sessionName) { StopOnDispose = true };
 
-            // Kernel providers route through their own EnableKernelProvider API;
-            // every other provider uses the generic EnableProvider call.
-            if (providerGuid == KernelTraceEventParser.ProviderGuid)
-            {
-                session.EnableKernelProvider(KernelTraceEventParser.Keywords.All);
-            }
-            else
-            {
-                session.EnableProvider(providerGuid, TraceEventLevel.Verbose, ulong.MaxValue);
-            }
+            EnableSniffProvider(session, providerGuid);
 
-            // Single fan-in hook on the raw ETW source — fires for every event
-            // regardless of whether the manifest parser recognises it. (Using
-            // Dynamic.All here misses TraceLogging-style providers and any
-            // event whose manifest isn't locally resolvable, which produced
-            // false-negative "0 events" sniffs.)
-            session.Source.AllEvents += data =>
-            {
-                var key = new EventBreakdownKey((int)data.ID, data.TaskName ?? "", data.OpcodeName ?? "");
-                counts.AddOrUpdate(key, 1L, (_, prev) => prev + 1L);
-                TryCaptureSample(samples, key, data);
-            };
+            HookEventCounting(session, counts, samples);
 
             // Source.Process() is synchronous — push it to a worker so we can
             // await the sniff duration on the calling context.
@@ -119,41 +97,14 @@ public static class ProviderSniffer
                 catch { /* session disposed / cancelled mid-process — expected */ }
             }, CancellationToken.None);
 
-            bool wasIncomplete = false;
             var deadline = isContinuous ? DateTime.MaxValue : startedAt + duration;
 
-            try
-            {
-                while (!ct.IsCancellationRequested)
-                {
-                    var now = DateTime.UtcNow;
-                    if (now >= deadline) break;
-
-                    var wait = reportEvery;
-                    if (!isContinuous)
-                    {
-                        var remaining = deadline - now;
-                        if (remaining < wait) wait = remaining;
-                    }
-                    if (wait <= TimeSpan.Zero) break;
-
-                    await Task.Delay(wait, ct);
-
-                    // Periodic snapshot — only if the caller asked for live
-                    // updates. When progress is null this loop is functionally
-                    // equivalent to the old single Task.Delay.
-                    progress?.Report(BuildResult(
-                        providerGuid, providerName, startedAt, counts, samples,
-                        wasIncomplete: false, isContinuous, isLiveSnapshot: true));
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                // Bounded mode: cancel = early termination, surface as
-                // incomplete. Continuous mode: cancel is the expected
-                // end-of-life signal, so don't flag the result as incomplete.
-                wasIncomplete = !isContinuous;
-            }
+            bool wasIncomplete = await WaitForSniffWindowAsync(
+                deadline, isContinuous, reportEvery, progress,
+                () => BuildResult(
+                    providerGuid, providerName, startedAt, counts, samples,
+                    wasIncomplete: false, isContinuous, isLiveSnapshot: true),
+                ct);
 
             try { session.Source.StopProcessing(); }
             catch { /* race with dispose — fine */ }
@@ -187,6 +138,95 @@ public static class ProviderSniffer
         {
             try { session?.Dispose(); } catch { }
         }
+    }
+
+    // Split out of SniffAsync to keep it under the complexity limit. Waits
+    // out the sniff window and, when the caller passed a progress reporter,
+    // reports a live snapshot after each delay. Returns the WasIncomplete
+    // value: true only when a bounded sniff was cancelled early.
+    private static async Task<bool> WaitForSniffWindowAsync(
+        DateTime deadline,
+        bool isContinuous,
+        TimeSpan reportEvery,
+        IProgress<SniffResult>? progress,
+        Func<SniffResult> snapshot,
+        CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var now = DateTime.UtcNow;
+                if (now >= deadline) break;
+
+                var wait = reportEvery;
+                if (!isContinuous)
+                {
+                    var remaining = deadline - now;
+                    if (remaining < wait) wait = remaining;
+                }
+                if (wait <= TimeSpan.Zero) break;
+
+                await Task.Delay(wait, ct);
+
+                // Periodic snapshot — only if the caller asked for live
+                // updates. When progress is null this loop is functionally
+                // equivalent to the old single Task.Delay.
+                progress?.Report(snapshot());
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Bounded mode: cancel = early termination, surface as
+            // incomplete. Continuous mode: cancel is the expected
+            // end-of-life signal, so don't flag the result as incomplete.
+            return !isContinuous;
+        }
+
+        return false;
+    }
+
+    // Split out of SniffAsync, as are EnableSniffProvider and
+    // HookEventCounting below. The session is still created and assigned
+    // in SniffAsync, so its finally block disposes it if enabling throws.
+    private static void DisposeStaleSession(string sessionName)
+    {
+        // Stale leftover from a previous crashed run? Dispose first so the
+        // bind doesn't race the kernel's accounting.
+        try { TraceEventSession.GetActiveSession(sessionName)?.Dispose(); }
+        catch { /* best effort */ }
+    }
+
+    private static void EnableSniffProvider(TraceEventSession session, Guid providerGuid)
+    {
+        // Kernel providers route through their own EnableKernelProvider API;
+        // every other provider uses the generic EnableProvider call.
+        if (providerGuid == KernelTraceEventParser.ProviderGuid)
+        {
+            session.EnableKernelProvider(KernelTraceEventParser.Keywords.All);
+        }
+        else
+        {
+            session.EnableProvider(providerGuid, TraceEventLevel.Verbose, ulong.MaxValue);
+        }
+    }
+
+    private static void HookEventCounting(
+        TraceEventSession session,
+        ConcurrentDictionary<EventBreakdownKey, long> counts,
+        ConcurrentDictionary<EventBreakdownKey, ConcurrentQueue<EventSample>> samples)
+    {
+        // Single fan-in hook on the raw ETW source — fires for every event
+        // regardless of whether the manifest parser recognises it. (Using
+        // Dynamic.All here misses TraceLogging-style providers and any
+        // event whose manifest isn't locally resolvable, which produced
+        // false-negative "0 events" sniffs.)
+        session.Source.AllEvents += data =>
+        {
+            var key = new EventBreakdownKey((int)data.ID, data.TaskName ?? "", data.OpcodeName ?? "");
+            counts.AddOrUpdate(key, 1L, (_, prev) => prev + 1L);
+            TryCaptureSample(samples, key, data);
+        };
     }
 
     /// <summary>
