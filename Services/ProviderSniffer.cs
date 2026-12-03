@@ -73,9 +73,9 @@ public static class ProviderSniffer
         Guid providerGuid,
         string providerName,
         TimeSpan duration,
-        CancellationToken ct = default,
         IProgress<SniffResult>? progress = null,
-        TimeSpan? progressInterval = null)
+        TimeSpan? progressInterval = null,
+        CancellationToken ct = default)
     {
         var isContinuous = duration == TimeSpan.MaxValue;
         var reportEvery = progressInterval ?? TimeSpan.FromSeconds(1);
@@ -116,8 +116,13 @@ public static class ProviderSniffer
             catch { /* race with dispose — fine */ }
 
             // Give the processing thread a moment to drain; cap so we don't
-            // hang the UI on a stuck session.
-            await Task.WhenAny(processTask, Task.Delay(TimeSpan.FromSeconds(2)));
+            // hang the UI on a stuck session. Not tied to ct: a continuous
+            // sniff ends by cancellation and still needs this drain.
+            // WaitAsync stops its timer when the task finishes (Task.WhenAny
+            // with Task.Delay left a 2 s timer running), and processTask
+            // catches everything, so only the timeout can surface here.
+            try { await processTask.WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None); }
+            catch (TimeoutException) { /* stuck session; return what was counted */ }
 
             return BuildResult(
                 providerGuid, providerName, startedAt, counts, samples,

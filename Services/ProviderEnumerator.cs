@@ -42,7 +42,7 @@ public static class ProviderEnumerator
         {
             result.Add(new ProviderInfo
             {
-                Guid = guid,
+                ProviderGuid = guid,
                 Name = ResolveName(guid),
                 Keywords = ResolveKeywords(guid),
                 Levels = ResolveLevels(guid),

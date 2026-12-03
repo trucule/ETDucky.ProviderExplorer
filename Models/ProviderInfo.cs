@@ -5,12 +5,17 @@ namespace ETDucky.ProviderExplorer.Models;
 /// manifest registration via TDH (TraceEventProviders APIs).
 ///
 /// Pure DTO — no behaviour. Service-layer code (ProviderEnumerator) constructs
-/// these; the UI layer reads them and the sniffer consumes Guid + Name.
+/// these; the UI layer reads them and the sniffer consumes ProviderGuid + Name.
 /// </summary>
 public sealed class ProviderInfo
 {
     /// <summary>Provider GUID — the canonical identifier for ETW.</summary>
-    public Guid Guid { get; init; }
+    /// <remarks>
+    /// Named ProviderGuid, as on SniffResult, rather than Guid: a member named
+    /// after its type (CA1720) reads ambiguously at call sites. Not serialized,
+    /// so the rename changes no file or export format.
+    /// </remarks>
+    public Guid ProviderGuid { get; init; }
 
     /// <summary>
     /// Friendly name as registered in the manifest, e.g.

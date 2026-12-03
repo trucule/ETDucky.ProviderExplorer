@@ -247,14 +247,14 @@ public sealed class MainForm : Form
         {
             visible = _allProviders.Where(p =>
                 p.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)
-             || p.Guid.ToString().Contains(filter, StringComparison.OrdinalIgnoreCase));
+             || p.ProviderGuid.ToString().Contains(filter, StringComparison.OrdinalIgnoreCase));
         }
 
         var rows = visible
             .Select(p => new ProviderRowViewModel
             {
                 Name = p.Name,
-                GuidDisplay = p.Guid.ToString("B"),
+                GuidDisplay = p.ProviderGuid.ToString("B"),
                 KeywordCount = p.Keywords.Count,
                 LevelCount = p.Levels.Count,
                 Source = p,
@@ -278,7 +278,7 @@ public sealed class MainForm : Form
         var p = vm.Source;
         var sb = new System.Text.StringBuilder();
         sb.AppendLine(CultureInfo.InvariantCulture, $"Name      : {p.Name}");
-        sb.AppendLine(CultureInfo.InvariantCulture, $"GUID      : {p.Guid:B}");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"GUID      : {p.ProviderGuid:B}");
         sb.AppendLine();
         sb.AppendLine(CultureInfo.InvariantCulture, $"Keywords ({p.Keywords.Count}):");
         if (p.Keywords.Count == 0) sb.AppendLine("  (none declared in the manifest visible to this process)");
@@ -300,7 +300,7 @@ public sealed class MainForm : Form
         var row = _providerGrid.SelectedRows.Cast<DataGridViewRow>().FirstOrDefault();
         if (row?.DataBoundItem is not ProviderRowViewModel vm) return;
 
-        _snifferGuidBox.Text = vm.Source.Guid.ToString("B");
+        _snifferGuidBox.Text = vm.Source.ProviderGuid.ToString("B");
         _snifferNameLabel.Text = vm.Source.Name;
         _tabs.SelectedIndex = 1;
     }
@@ -754,7 +754,7 @@ public sealed class MainForm : Form
         try
         {
             var result = await ProviderSniffer.SniffAsync(
-                guid, name, duration, _sniffCts.Token, progress);
+                guid, name, duration, progress, ct: _sniffCts.Token);
             _lastSniff = result;
             RenderSniffResult(result);
         }
@@ -851,7 +851,7 @@ public sealed class MainForm : Form
             _snifferNameLabel.Text = "(not a valid GUID yet)";
             return;
         }
-        var match = _allProviders.FirstOrDefault(p => p.Guid == guid);
+        var match = _allProviders.FirstOrDefault(p => p.ProviderGuid == guid);
         _snifferNameLabel.Text = match?.Name ?? "(unknown — not enumerated on this host)";
     }
 

@@ -14,7 +14,7 @@ namespace ETDucky.ProviderExplorer.Services;
 public static class EtwReference
 {
     // ── Standard opcodes (winmeta:OpcodeType, values 0–10 reserved by ETW) ───
-    private static readonly IReadOnlyDictionary<int, OpcodeEntry> StandardOpcodes
+    private static readonly Dictionary<int, OpcodeEntry> StandardOpcodes
         = new Dictionary<int, OpcodeEntry>
         {
             [0] = new("Info", "Default opcode. The event records a state observation or a discrete fact; not part of a Start/Stop pair."),
@@ -31,7 +31,7 @@ public static class EtwReference
         };
 
     // ── Standard severity levels (winmeta:LevelType) ─────────────────────────
-    private static readonly IReadOnlyDictionary<int, LevelEntry> StandardLevels
+    private static readonly Dictionary<int, LevelEntry> StandardLevels
         = new Dictionary<int, LevelEntry>
         {
             [0] = new("LogAlways", "Always emitted regardless of the session's level filter. Used for events that must never be dropped (e.g. provider shutdown notices)."),
