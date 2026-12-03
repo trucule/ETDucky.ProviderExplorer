@@ -44,7 +44,7 @@ enumeration via TDH and session creation both require elevation.
 
 Requirements:
 
-- Windows 10 or later
+- Windows 10 version 2004 (build 19041) or later
 - .NET 10 SDK
 - Visual Studio 2026 or `dotnet` CLI
 
