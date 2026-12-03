@@ -16,9 +16,9 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <AssemblyName>ETDucky.ProviderExplorer</AssemblyName>
     <RootNamespace>ETDucky.ProviderExplorer</RootNamespace>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.2</Version>
+    <AssemblyVersion>1.0.2.0</AssemblyVersion>
+    <FileVersion>1.0.2.0</FileVersion>
 
     <!-- Match the agent's release-build posture: strip debug symbols. -->
     <DebugType>none</DebugType>
@@ -50,8 +50,8 @@
   <!-- Manually copy the x64 TraceEvent native DLLs after build. TraceEventSession
        needs these for kernel-mode sessions; user-mode-only enumeration works
        without them, but the sniffer can target kernel providers, so ship them.
-       The path uses $(PkgMicrosoft_Diagnostics_Tracing_TraceEvent) — enabled by
-       GeneratePathProperty="true" above — so this tracks the package version
+       The path uses $(PkgMicrosoft_Diagnostics_Tracing_TraceEvent) â€” enabled by
+       GeneratePathProperty="true" above â€” so this tracks the package version
        automatically instead of hardcoding a folder that drifts on upgrade.
        Both layout candidates are tried because TraceEvent has shipped native
        DLLs under both build/native/amd64 and build/native/x64 across versions. -->
