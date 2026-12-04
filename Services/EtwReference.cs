@@ -97,13 +97,9 @@ public static class EtwReference
         }
 
         // No parentheses — see if the bare token matches a known opcode name.
-        var named = LookupOpcodeByName(opcodeText);
-        if (named is not null)
-        {
-            foreach (var (k, v) in StandardOpcodes)
-                if (string.Equals(v.Name, opcodeText, StringComparison.OrdinalIgnoreCase))
-                    return k;
-        }
+        foreach (var (k, v) in StandardOpcodes)
+            if (string.Equals(v.Name, opcodeText, StringComparison.OrdinalIgnoreCase))
+                return k;
         return null;
     }
 

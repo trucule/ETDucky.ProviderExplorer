@@ -33,9 +33,27 @@ context to know what they're seeing.
 
 ## Download
 
-Pre-built signed Windows executables are published on the [Releases](../../releases)
-page. Download the latest `ETDucky.ProviderExplorer.exe`, right-click,
-**Properties**, **Unblock** (Windows mark-of-the-web), then run.
+Signed Windows executables are published on the [Releases](../../releases)
+page in two forms.
+
+`ETDucky.ProviderExplorer.exe` is a portable single-file build. Download it, open
+its Properties, tick Unblock to clear the mark of the web, and run it.
+Nothing is installed. Delete the file to remove it.
+
+`ETDuckyProviderExplorerSetup-<version>.exe` installs the same executable to
+`C:\Program Files\ETDucky\ProviderExplorer` with a Start Menu shortcut and a
+Programs and Features entry, for deployment tools that expect an installer.
+Silent install and uninstall:
+
+```
+ETDuckyProviderExplorerSetup-<version>.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-
+"C:\Program Files\ETDucky\ProviderExplorer\uninstall\unins000.exe" /VERYSILENT /NORESTART
+```
+
+A detection rule can read `DisplayVersion` under
+`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{189A5F5C-333F-4127-B632-ADDCBA1072FA}_is1`
+in the 64-bit registry view. `SHA256SUMS.txt` on the release lists the hash
+of each file.
 
 The app requires Administrator (UAC prompt on launch) because ETW provider
 enumeration via TDH and session creation both require elevation.
@@ -64,6 +82,28 @@ To produce a single-file self-contained exe:
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
 ```
+
+## Tests and quality gates
+
+```powershell
+dotnet test tests/ETDucky.ProviderExplorer.Tests -c Release
+python tools/check-ccn.py
+```
+
+`check-ccn.py` needs `pip install lizard`. CI runs both on every push and
+pull request and holds the code to four rules:
+
+- Warnings are errors, at the analyzer level set in the project file.
+- No function is above cyclomatic complexity 15.
+- The tests pass.
+- The mutation score is at least 95 percent. Stryker.NET makes small edits
+  to the logic files listed in `tests/ETDucky.ProviderExplorer.Tests/stryker-config.json`
+  and reruns the tests; an edit no test notices counts against the score.
+  To run it locally: `dotnet tool install -g dotnet-stryker`, then
+  `dotnet stryker` in the test project folder.
+
+The forms and the live ETW capture code are not mutation tested. Unit
+tests cannot reach them.
 
 ## Use
 
@@ -117,10 +157,13 @@ ETDucky.ProviderExplorer/
 ├── Models/
 │   ├── ProviderInfo.cs      DTO: name, GUID, keywords, levels
 │   └── SniffResult.cs       DTO: counts + decoded sample payloads
-└── Services/
-    ├── ProviderEnumerator.cs   Lists every published provider via TDH
-    ├── ProviderSniffer.cs      Bounded/continuous subscribe + count + sample
-    └── EtwReference.cs         Built-in glossary of standard opcodes/levels
+├── Services/
+│   ├── ProviderEnumerator.cs     Lists every published provider via TDH
+│   ├── ProviderSniffer.cs        Bounded/continuous subscribe + count + sample
+│   ├── SniffDetailFormatter.cs   Text of the event details panel
+│   └── EtwReference.cs           Built-in glossary of standard opcodes/levels
+├── tests/                        xunit tests and the Stryker configuration
+└── tools/check-ccn.py            Complexity gate run by CI
 ```
 
 No external services. No telemetry. The app reads ETW manifests via the

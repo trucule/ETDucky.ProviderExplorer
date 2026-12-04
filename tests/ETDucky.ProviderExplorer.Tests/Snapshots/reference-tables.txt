@@ -1,0 +1,26 @@
+LEVELS
+0 | LogAlways | Always emitted regardless of the session's level filter. Used for events that must never be dropped (e.g. provider shutdown notices).
+1 | Critical | Abnormal termination. The provider is reporting that something has failed in a way that prevents further useful work.
+2 | Error | A failure occurred but the provider continued. Equivalent to a logged exception.
+3 | Warning | Something unusual happened that did not cause a failure but may indicate a developing problem.
+4 | Informational | Routine activity. Most production-tier events sit at this level.
+5 | Verbose | Detailed activity intended for debugging. Often high-volume; enabling Verbose on a busy provider can produce thousands of events per second.
+OPCODES
+0 | Info | Default opcode. The event records a state observation or a discrete fact; not part of a Start/Stop pair.
+1 | Start | Marks the beginning of an activity. A matching Stop event with the same ActivityID closes the activity. Used to measure duration and to scope correlated events.
+2 | Stop | Marks the end of an activity that began with a Start opcode on the same provider with the same ActivityID.
+3 | DCStart | Data Collection Start. Rundown event emitted when a tracing session begins, so the consumer learns the state that already existed before the session attached (e.g. processes already running).
+4 | DCStop | Data Collection Stop. Rundown event emitted when a tracing session ends, mirroring DCStart for state that outlives the session.
+5 | Extension | Indicates an event that extends another event. Rarely seen in user-mode providers.
+6 | Reply | Reply leg of a request/reply pair. Used by transport providers.
+7 | Resume | Resumes a previously suspended activity.
+8 | Suspend | Suspends an in-progress activity. A Resume opcode is expected to follow.
+9 | Send | Outgoing message in a transport provider. Pairs with Receive on the peer.
+10 | Receive | Incoming message in a transport provider. Pairs with Send on the peer.
+CHANNELS
+16 | Admin | Surfaced to administrators in the main Event Log views. Events here are written for an end-user audience and should be actionable.
+17 | Operational | Surfaced under Applications and Services Logs. Routine operational events that diagnostic tools consume.
+18 | Analytic | High-volume diagnostic events that the Event Log keeps disabled by default. Enabled on demand for deep analysis.
+19 | Debug | Developer-targeted events, disabled by default. Equivalent to Analytic for the debugging audience.
+EVENT ID
+Event ID 42 is the identifier the Contoso-Provider provider assigned to this specific message in its manifest. Event IDs are scoped to a single provider — the same number on a different provider means something completely different. The provider's manifest is the authoritative source for what fields and meaning this event carries.

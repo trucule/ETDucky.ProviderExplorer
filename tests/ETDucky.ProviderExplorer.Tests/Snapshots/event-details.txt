@@ -1,0 +1,145 @@
+#### standard opcode by name, three samples
+Provider : Contoso-Provider
+Event ID : 7
+Task     : ProcessStart
+Opcode   : Start
+Count    : 1,234,567 over 12.5s (98,765.4/s)
+
+EVENT ID
+Event ID 7 is the identifier the Contoso-Provider provider assigned to this
+specific message in its manifest. Event IDs are scoped to a single provider —
+the same number on a different provider means something completely different.
+The provider's manifest is the authoritative source for what fields and meaning
+this event carries.
+
+OPCODE
+Start — standard ETW opcode.
+Marks the beginning of an activity. A matching Stop event with the same
+ActivityID closes the activity. Used to measure duration and to scope correlated
+events.
+
+SAMPLES
+3 decoded sample(s) of this event captured during the sniff:
+
+── Sample 1 ──
+timestamp : 2026-01-02 03:04:05.678 UTC
+process   : PID 1234, TID 5678
+
+message:
+  Process 4 started.
+
+payload fields:
+  ImageName = notepad.exe
+  ParentId = 4
+
+── Sample 2 ──
+timestamp : 2026-01-02 03:04:05.678 UTC
+process   : PID 1234, TID 5678
+
+payload: (no fields decoded by TDH)
+
+── Sample 3 ──
+timestamp : 2026-01-02 03:04:05.678 UTC
+process   : PID 1234, TID 5678
+
+message:
+  wordy wordy wordy wordy wordy wordy wordy wordy wordy wordy wordy wordy wordy
+  wordy wordy wordy wordy wordy wordy wordy wordy wordy wordy wordy wordy wordy
+  wordy wordy wordy wordy
+
+payload fields:
+  Only = one
+
+#### end
+#### no task, no opcode, no samples
+Provider : Contoso-Provider
+Event ID : 8
+Task     : (none declared by the provider)
+Opcode   : (none declared)
+Count    : 0 over 12.5s (0.0/s)
+
+EVENT ID
+Event ID 8 is the identifier the Contoso-Provider provider assigned to this
+specific message in its manifest. Event IDs are scoped to a single provider —
+the same number on a different provider means something completely different.
+The provider's manifest is the authoritative source for what fields and meaning
+this event carries.
+
+OPCODE
+Opcode value not reported by the parser.
+
+SAMPLES
+No decoded samples available for this event.
+
+Sampling is bounded — the sniffer keeps up to 3 decoded events per (Event ID, Opcode, Task) combination. High-volume events may have all their slots filled before this row's first event arrived in a continuous sniff; bounded sniffs fill samples in arrival order.
+#### end
+#### provider-defined opcode
+Provider : Contoso-Provider
+Event ID : 9
+Task     : Task
+Opcode   : Opcode(20)
+Count    : 3 over 12.5s (0.2/s)
+
+EVENT ID
+Event ID 9 is the identifier the Contoso-Provider provider assigned to this
+specific message in its manifest. Event IDs are scoped to a single provider —
+the same number on a different provider means something completely different.
+The provider's manifest is the authoritative source for what fields and meaning
+this event carries.
+
+OPCODE
+Value 20 — provider-defined opcode.
+Standard ETW reserves values 0–10 for protocol opcodes (Info, Start, Stop, DCStart, DCStop, Extension, Reply, Resume, Suspend, Send, Receive). Values 11 and above are defined by the provider in its own manifest; the friendly name (when present) appears above next to 'Opcode'.
+
+SAMPLES
+No decoded samples available for this event.
+
+Sampling is bounded — the sniffer keeps up to 3 decoded events per (Event ID, Opcode, Task) combination. High-volume events may have all their slots filled before this row's first event arrived in a continuous sniff; bounded sniffs fill samples in arrival order.
+#### end
+#### standard opcode by number
+Provider : Contoso-Provider
+Event ID : 9
+Task     : Task
+Opcode   : Opcode(3)
+Count    : 3 over 12.5s (0.2/s)
+
+EVENT ID
+Event ID 9 is the identifier the Contoso-Provider provider assigned to this
+specific message in its manifest. Event IDs are scoped to a single provider —
+the same number on a different provider means something completely different.
+The provider's manifest is the authoritative source for what fields and meaning
+this event carries.
+
+OPCODE
+DCStart — standard ETW opcode.
+Data Collection Start. Rundown event emitted when a tracing session begins, so
+the consumer learns the state that already existed before the session attached
+(e.g. processes already running).
+
+SAMPLES
+No decoded samples available for this event.
+
+Sampling is bounded — the sniffer keeps up to 3 decoded events per (Event ID, Opcode, Task) combination. High-volume events may have all their slots filled before this row's first event arrived in a continuous sniff; bounded sniffs fill samples in arrival order.
+#### end
+#### unparseable opcode
+Provider : Contoso-Provider
+Event ID : 9
+Task     : Task
+Opcode   : mystery
+Count    : 3 over 12.5s (0.2/s)
+
+EVENT ID
+Event ID 9 is the identifier the Contoso-Provider provider assigned to this
+specific message in its manifest. Event IDs are scoped to a single provider —
+the same number on a different provider means something completely different.
+The provider's manifest is the authoritative source for what fields and meaning
+this event carries.
+
+OPCODE
+Opcode value not reported by the parser.
+
+SAMPLES
+No decoded samples available for this event.
+
+Sampling is bounded — the sniffer keeps up to 3 decoded events per (Event ID, Opcode, Task) combination. High-volume events may have all their slots filled before this row's first event arrived in a continuous sniff; bounded sniffs fill samples in arrival order.
+#### end

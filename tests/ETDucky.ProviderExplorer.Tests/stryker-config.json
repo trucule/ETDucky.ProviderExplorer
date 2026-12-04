@@ -1,0 +1,22 @@
+{
+  "stryker-config": {
+    "project": "ETDucky.ProviderExplorer.csproj",
+    "configuration": "Release",
+    "mutation-level": "Standard",
+    "mutate": [
+      "Services/EtwReference.cs",
+      "Services/SniffDetailFormatter.cs",
+      "Models/SniffResult.cs"
+    ],
+    "reporters": [
+      "progress",
+      "cleartext",
+      "html"
+    ],
+    "thresholds": {
+      "high": 98,
+      "low": 96,
+      "break": 95
+    }
+  }
+}

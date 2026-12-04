@@ -33,3 +33,6 @@ secrets.env
 # Local test traces
 *.etl
 *.etlx
+
+# Mutation testing reports
+StrykerOutput/
